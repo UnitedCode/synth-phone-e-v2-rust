@@ -3,19 +3,39 @@
 
 use crate::percussion::{DTMF_FIRST_NOTE, KEYPAD_KEYS, RINGER_FIRST_NOTE};
 
-/// Bhaskara I sine approximation — max error 0.165 %, no lookup table.
+const SINE_SEGMENTS: usize = 256;
+const QUARTER_CYCLE: u32 = 1 << 30;
+const HALF_CYCLE: u32 = 2 * QUARTER_CYCLE;
+const SINE_FRACTION_BITS: u32 = QUARTER_CYCLE.trailing_zeros() - SINE_SEGMENTS.trailing_zeros();
+
+// Store the same Bhaskara curve the generators used at runtime. The
+// repeated endpoint keeps interpolation in bounds at a quarter cycle.
+static SINE_TABLE: [u16; SINE_SEGMENTS + 2] = {
+    let mut table = [0; SINE_SEGMENTS + 2];
+    let mut i = 0;
+    while i <= SINE_SEGMENTS {
+        let t = i as f32 / (2 * SINE_SEGMENTS) as f32;
+        let s = t * (1.0 - t);
+        table[i] = (16.0 * s / (5.0 - 4.0 * s) * 32767.0) as u16;
+        i += 1;
+    }
+    table[SINE_SEGMENTS + 1] = table[SINE_SEGMENTS];
+    table
+};
+
+/// Bhaskara I sine curve with integer interpolation on a quarter cycle.
 /// phase: 0..u32::MAX = 0..2π  →  output: −32767..32767
 #[inline(always)]
 fn bhaskara_sine(phase: u32) -> i32 {
-    let (positive, p) = if phase < 0x8000_0000 {
-        (true, phase)
-    } else {
-        (false, phase.wrapping_sub(0x8000_0000))
-    };
-    let t = p as f32 * (1.0 / 2_147_483_648.0); // 0.0 ..= 1.0 over the half period
-    let s = t * (1.0 - t); // 0.0 ..= 0.25
-    let v = (16.0 * s / (5.0 - 4.0 * s) * 32767.0) as i32;
-    if positive {
+    let half = phase & (HALF_CYCLE - 1);
+    let quarter = half.min(HALF_CYCLE - half);
+    let index = (quarter >> SINE_FRACTION_BITS) as usize;
+    let fraction = quarter & ((1 << SINE_FRACTION_BITS) - 1);
+    let base = u32::from(SINE_TABLE[index]);
+    let span = u32::from(SINE_TABLE[index + 1]) - base;
+    let offset = (span * fraction + (1 << (SINE_FRACTION_BITS - 1))) >> SINE_FRACTION_BITS;
+    let v = (base + offset) as i32;
+    if phase < HALF_CYCLE {
         v
     } else {
         -v
@@ -1444,5 +1464,24 @@ mod tests {
         drum.trigger();
         play(&mut drum, 9_600);
         assert!(drum.is_finished());
+    }
+
+    #[test]
+    fn fast_bhaskara_curve_stays_within_two_counts_of_the_original() {
+        for index in 0..(1u32 << 20) {
+            let phase = index << 12;
+            let t = (phase & (HALF_CYCLE - 1)) as f32 * (1.0 / 2_147_483_648.0);
+            let s = t * (1.0 - t);
+            let original = (16.0 * s / (5.0 - 4.0 * s) * 32767.0) as i32;
+            let original = if phase < HALF_CYCLE {
+                original
+            } else {
+                -original
+            };
+            assert!(
+                (bhaskara_sine(phase) - original).abs() <= 2,
+                "phase {phase:08x}"
+            );
+        }
     }
 }
