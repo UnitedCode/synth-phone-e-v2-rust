@@ -5,12 +5,10 @@ MIDI and audio, follow the [complete virtual-device tests](../circuits/virtual-d
 Those tests pin the native Rust SDK independently of this reference submodule.
 
 Virtual Daisy is maintained in [UnitedCode/virtual-daisy](https://github.com/UnitedCode/virtual-daisy).
-This project pins it as a Git submodule at `tools/virtual-daisy`.
-The reference submodule uses v0.2.32, including fixes for memory permissions,
-CPU faults, exception state, preload hints and fractional clock deadlines.
-Native and reference waveforms still differ;
-physical-device timing remains unverified.
-The carrier circuit lab keeps its own SDK pin.
+This project pins v0.2.100 at `tools/virtual-daisy`. The Rust runner's
+`--timing renode` mode matches the tested Synthphone stereo samples, frame
+counts, and first and last frame service times on Rev4, Rev5 and Rev7.
+Physical-device timing still needs a bench test.
 
 ## Check the Rust host
 
@@ -46,7 +44,11 @@ a local host-time bound.
 
 ## Compare with Renode
 
-The optional previous backend needs the runtime described in the
+Use the [capture walkthrough](../tools/virtual-daisy/docs/synthphone.md#compare-audio-with-renode)
+to compare the same firmware, board profile and stereo input. It includes
+a test WAV generator and a sample-by-sample comparison.
+
+For the startup and fault checks, install the runtime from the
 [reference setup](../tools/virtual-daisy/docs/reference-runner.md):
 
 ```sh
@@ -57,9 +59,8 @@ cargo run --release --locked --manifest-path tools/virtual-daisy/Cargo.toml \
 Use `startup` for the Synthphone startup check or `capture` for an ungraded firmware
 capture. The runner loads the supplied ELF; firmware builds remain in this project.
 
-The [parity record](../tools/virtual-daisy/docs/rust-parity.md) lists comparisons,
-measured waveform differences and the remaining timing limits. Passing these
-checks does not establish physical-device equivalence.
+The [parity record](../tools/virtual-daisy/docs/rust-parity.md#renode-timing-profile)
+lists the captures and measurements.
 
 See the [standalone README](../tools/virtual-daisy/README.md),
 [Synthphone regression guide](../tools/virtual-daisy/docs/synthphone.md), and
