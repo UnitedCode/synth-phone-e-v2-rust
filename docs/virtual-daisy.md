@@ -19,7 +19,8 @@ build the release firmware and replay the checked-in MIDI inputs:
 ```sh
 cargo build --release --locked
 virtual-daisy emulate --board rev5 --elf target/thumbv7em-none-eabihf/release/app \
-  --out audio-lab-results/settings --duration-ms 3000 --i2c-sink 1:0x3c \
+  --out audio-lab-results/settings --duration-ms 3000 \
+  --instruction-pacing one-cycle --i2c-sink 1:0x3c \
   --serial-in tests/fixtures/virtual-daisy/midi-settings.csv \
   --serial-in-timing immediate --expect-rtt 'settings saved'
 ```
