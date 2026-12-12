@@ -5,10 +5,28 @@ MIDI and audio, follow the [complete virtual-device tests](../circuits/virtual-d
 Those tests pin the native Rust SDK independently of this reference submodule.
 
 Virtual Daisy is maintained in [UnitedCode/virtual-daisy](https://github.com/UnitedCode/virtual-daisy).
-This project pins v0.2.100 at `tools/virtual-daisy`. The Rust runner's
+This project pins v0.2.100 at `tools/virtual-daisy` for the original
+Synthphone regression suite. The Rust runner's
 `--timing renode` mode matches the tested Synthphone stereo samples, frame
 counts, and first and last frame service times on Rev4, Rev5 and Rev7.
 Physical-device timing still needs a bench test.
+
+## Replay MIDI settings
+
+With the [standalone Virtual Daisy CLI](https://github.com/UnitedCode/virtual-daisy),
+build the release firmware and replay the checked-in MIDI inputs:
+
+```sh
+cargo build --release --locked
+virtual-daisy emulate --board rev5 --elf target/thumbv7em-none-eabihf/release/app \
+  --out audio-lab-results/settings --duration-ms 3000 \
+  --instruction-pacing one-cycle --i2c-sink 1:0x3c \
+  --serial-in tests/fixtures/virtual-daisy/midi-settings.csv \
+  --serial-in-timing immediate --expect-rtt 'settings saved'
+```
+
+The fixture changes volume on MIDI CC7, then plays and releases a note.
+Reuse the run's `qspi.vdnor` with `--qspi` to test settings on a new boot.
 
 ## Check the Rust host
 
@@ -62,7 +80,7 @@ capture. The runner loads the supplied ELF; firmware builds remain in this proje
 The [parity record](../tools/virtual-daisy/docs/rust-parity.md#renode-timing-profile)
 lists the captures and measurements.
 
-See the [standalone README](../tools/virtual-daisy/README.md),
-[Synthphone regression guide](../tools/virtual-daisy/docs/synthphone.md), and
+See the [standalone firmware testing guide](https://github.com/UnitedCode/virtual-daisy/blob/main/docs/firmware-testing.md),
+[pinned Synthphone regression guide](../tools/virtual-daisy/docs/synthphone.md), and
 [conformance ledger](../tools/virtual-daisy/docs/conformance.md) for runtime setup,
 board profiles, ARM probes, audio checks and remaining hardware gaps.
