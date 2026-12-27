@@ -148,37 +148,13 @@ pub fn audio_handler(
                                                 msm.set_menu_value_from_cc(controller, value);
                                             });
                                         }
-                                        49..=50 => {
-                                            shared.app_state_machine.lock(|msm| {
-                                                msm.set_menu_value_from_cc(controller, value);
-                                            });
-                                            shared.display_needs_update.lock(|flag| *flag = true);
-                                            crate::rtic_app::app::display_update_task::spawn().ok();
-                                        }
-                                        43 => {
-                                            shared.app_state_machine.lock(|msm| {
-                                                msm.cycle_key_from_midi(value);
-                                            });
-                                            shared.display_needs_update.lock(|flag| *flag = true);
-                                            crate::rtic_app::app::display_update_task::spawn().ok();
-                                        }
-                                        80 => {
-                                            shared.app_state_machine.lock(|msm| {
-                                                msm.set_octave_from_midi(value);
-                                            });
-                                            shared.display_needs_update.lock(|flag| *flag = true);
-                                            crate::rtic_app::app::display_update_task::spawn().ok();
-                                        }
-                                        81 => {
-                                            shared.app_state_machine.lock(|msm| {
-                                                msm.set_formant_from_midi(value);
-                                            });
-                                            shared.display_needs_update.lock(|flag| *flag = true);
-                                            crate::rtic_app::app::display_update_task::spawn().ok();
-                                        }
-                                        82 => {
-                                            shared.app_state_machine.lock(|msm| {
-                                                msm.set_crush_from_midi(value);
+                                        43 | 49..=51 | 80..=82 => {
+                                            shared.app_state_machine.lock(|msm| match controller {
+                                                43 => msm.cycle_key_from_midi(value),
+                                                80 => msm.set_octave_from_midi(value),
+                                                81 => msm.set_formant_from_midi(value),
+                                                82 => msm.set_crush_from_midi(value),
+                                                _ => msm.set_menu_value_from_cc(controller, value),
                                             });
                                             shared.display_needs_update.lock(|flag| *flag = true);
                                             crate::rtic_app::app::display_update_task::spawn().ok();
@@ -407,57 +383,32 @@ pub fn handle_vocal_effects(
     osc: &mut Oscillator,
     carrier_oscs: &mut [Oscillator; 8],
 ) {
-    let mut current_process = ProcessingProfile::PitchControl;
-    let mut formant = 0;
-    let mut formant_male_ratio = 0.5f32;
-    let mut formant_female_ratio = 2.0f32;
-    let mut note = 0;
-    let mut synth_octave_ratio = 1.0f32;
-    let mut synth_gain = 1.0f32;
-    let mut key = 0i8;
-    let mut pitch_ratio = 1.0f32;
-    let mut autotune_speed = 5;
-    let mut vocoder_amount = 5;
-    let mut voice_range = 0;
-    let mut harmony_lead = 1.0;
-    let mut harmony_backing = 64;
-    let mut wave_type = Waveform::Sine;
-    ctx.app_state_machine.lock(|asm| {
-        let snapshot = asm.snapshot();
-        match snapshot.current_state {
-            AppState::Processing(process)
-            | AppState::EffectsProfile(process)
-            | AppState::Menu(_, process) => {
-                current_process = process;
-            }
-            AppState::Splash => {}
-        }
-        formant = snapshot.formant;
-        autotune_speed = snapshot.autotune_speed;
-        vocoder_amount = snapshot.vocoder_amount;
-        voice_range = snapshot.voice_range;
-        harmony_lead = snapshot.harmony_lead as f32 / 127.0;
-        harmony_backing = snapshot.harmony_backing;
-        synth_gain = output_mix::synth_gain(snapshot.melody_volume);
-        key = snapshot.key;
-        // Continuous pitch offset: semitones → frequency ratio (2^(st/12)),
-        // so -12/0/+12 give 0.5×/1×/2× and everything in between is chromatic.
-        pitch_ratio = libm::exp2f(snapshot.pitch_semitones as f32 / 12.0);
-        note = snapshot.note;
-        // -1/0/+1 octave → 0.5×/1×/2× on the keypad synth note only
-        synth_octave_ratio = libm::exp2f(snapshot.synth_octave as f32);
-        wave_type = match snapshot.waveform {
-            0 => Waveform::Triangle,
-            1 => Waveform::Square,
-            2 => Waveform::Saw,
-            _ => Waveform::Sine,
-        };
+    // Keep the RTIC lock short. All carrier and envelope controls come from
+    // one snapshot, but ratio calculations can run after releasing the lock.
+    let (snapshot, male, female) = ctx.app_state_machine.lock(|asm| {
         let values = asm.get_values();
-        // value 5 → 0.5 / 2.0 to match the previous hardcoded defaults
-        formant_male_ratio = values.formant_male as f32 * 0.1;
-        formant_female_ratio = values.formant_female as f32 * 0.4;
+        (asm.snapshot(), values.formant_male, values.formant_female)
     });
-
+    let current_process = match snapshot.current_state {
+        AppState::Processing(p) | AppState::EffectsProfile(p) | AppState::Menu(_, p) => p,
+        AppState::Splash => ProcessingProfile::PitchControl,
+    };
+    let formant = snapshot.formant;
+    let formant_male_ratio = male as f32 * 0.1;
+    let formant_female_ratio = female as f32 * 0.4;
+    let harmony_lead = snapshot.harmony_lead as f32 / 127.0;
+    let harmony_backing = snapshot.harmony_backing;
+    let synth_gain = output_mix::synth_gain(snapshot.melody_volume);
+    let key = snapshot.key;
+    let pitch_ratio = libm::exp2f(snapshot.pitch_semitones as f32 / 12.0);
+    let mut note = snapshot.note;
+    let synth_octave_ratio = libm::exp2f(snapshot.synth_octave as f32);
+    let wave_type = match snapshot.waveform {
+        0 => Waveform::Triangle,
+        1 => Waveform::Square,
+        2 => Waveform::Saw,
+        _ => Waveform::Sine,
+    };
     let mode = match current_process {
         ProcessingProfile::PitchControl => ProcessingMode::PitchControl,
         ProcessingProfile::Vocode => ProcessingMode::Vocode,
@@ -549,7 +500,12 @@ pub fn handle_vocal_effects(
         octave_ratio: pitch_ratio,
         mode,
     };
-    let mut config = config_for_voice_controls(autotune_speed, vocoder_amount, voice_range);
+    let mut config = config_for_voice_controls(
+        snapshot.autotune_speed,
+        snapshot.vocoder_amount,
+        snapshot.voice_range,
+    );
+    config.vocoder_consonants = snapshot.vocoder_consonants as f32 * 0.2;
     config.harmony_lead_gain = harmony_lead;
     let mut input_buffer = [0.0; FFT_SIZE];
     let write_idx = ctx.in_pointer_cached.lock(|in_pointer| *in_pointer);

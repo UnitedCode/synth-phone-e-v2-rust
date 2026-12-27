@@ -115,6 +115,7 @@ menu_items! {
     // Append persisted items: saved v2 records use the existing order.
     VocodeAmount => { field: vocoder_amount, name: "Vocode Amount", min: 0, max: 10 },
     VoiceRange => { field: voice_range, name: "Voice Range", min: 0, max: 2 },
+    VocodeConsonants => { field: vocoder_consonants, name: "Vocode S", min: 0, max: 10 },
 }
 
 /// Storage for all adjustable menu values
@@ -148,6 +149,7 @@ pub struct MenuValues {
     pub vocoder_amount: i8,
     /// 0=all voices (50 Hz floor), 1=mid (100 Hz), 2=high (150 Hz).
     pub voice_range: i8,
+    pub vocoder_consonants: i8,
 }
 
 impl Default for MenuValues {
@@ -176,7 +178,8 @@ impl Default for MenuValues {
             mode_tuned: 1,
             mode_harmony: 1,
             mode_percussion: 1,
-            vocoder_amount: 5,
+            vocoder_amount: 10,
+            vocoder_consonants: 5,
             voice_range: 0,
         }
     }
@@ -360,7 +363,7 @@ pub struct AppStateMachine {
     current_octave_preset: i8,
     current_bitcrush: i8,
     current_formant: i8,
-    current_waveform: i8,
+    current_waveform: Option<i8>,
     current_percussion: i8,
     /// Transient MIDI CC47 performance control; does not change flash format.
     harmony_lead: u8,
@@ -396,6 +399,7 @@ pub struct AppStateMachineSnapshot {
     pub autotune_speed: i8,
     pub vocoder_amount: i8,
     pub voice_range: i8,
+    pub vocoder_consonants: i8,
     pub magnitude: i8,
     pub pad_matrix: i8,
     pub synth_octave: i8,
@@ -431,7 +435,7 @@ impl AppStateMachine {
             current_octave_preset: 1, // normal
             current_bitcrush: 0,
             current_formant: 0,
-            current_waveform: 0,
+            current_waveform: None,
             current_percussion: 2, // drums
             harmony_lead: 127,
             harmony_backing: 64,
@@ -534,7 +538,14 @@ impl AppStateMachine {
             key_down_pressed: self.key_down_pressed,
             process_cycle_pressed: self.process_cycle_pressed,
             key_up_pressed: self.key_up_pressed,
-            waveform: self.current_waveform,
+            vocoder_consonants: self.values.vocoder_consonants,
+            // Start Vocode with a bright carrier until a keypad or MIDI selection.
+            waveform: self.current_waveform.unwrap_or(match self.state {
+                AppState::Processing(ProcessingProfile::Vocode)
+                | AppState::EffectsProfile(ProcessingProfile::Vocode)
+                | AppState::Menu(_, ProcessingProfile::Vocode) => 2,
+                _ => 0,
+            }),
             percussion: self.current_percussion,
             harmony_lead: self.harmony_lead,
             harmony_backing: self.harmony_backing,
@@ -596,12 +607,12 @@ impl AppStateMachine {
                             }
                             ProcessingProfile::Vocode | ProcessingProfile::Dry => {
                                 // map 7/8/9 -> waveforms 0/1/2 (example)
-                                self.current_waveform = match key {
+                                self.current_waveform = Some(match key {
                                     7 => 0, // triangle
                                     8 => 1, // square
                                     9 => 2, // saw
                                     _ => 0,
-                                }
+                                });
                             }
                             ProcessingProfile::Percussion => {
                                 // map 7/8/9 -> percussion types 1/2/3 (example)
@@ -742,7 +753,7 @@ impl AppStateMachine {
         if channel == 9 {
             return;
         }
-        self.current_waveform = (program % 3) as i8;
+        self.current_waveform = Some((program % 3) as i8);
     }
 
     /// Sets the octave preset from an incoming MIDI CC80 value: 0=Low,
@@ -791,7 +802,7 @@ impl AppStateMachine {
 
     /// Sets one of the fine-tune menu values (pitch presets, bit rate,
     /// sample rate, formant ratios, magnitude) from an incoming MIDI CC on
-    /// 34-42, 44-46 and 49-50, scaling the 0-127 CC value proportionally into that item's
+    /// 34-42, 44-46 and 49-51, scaling the 0-127 CC value proportionally into that item's
     /// range.
     pub fn set_menu_value_from_cc(&mut self, controller: u8, value: u8) {
         let item = match controller {
@@ -809,6 +820,7 @@ impl AppStateMachine {
             46 => MenuItem::AutotuneSpeed,
             49 => MenuItem::VocodeAmount,
             50 => MenuItem::VoiceRange,
+            51 => MenuItem::VocodeConsonants,
             _ => return,
         };
         let (min, max) = MenuValues::range(item);

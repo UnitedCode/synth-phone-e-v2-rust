@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .get(2)
         .map(|s| s.to_string_lossy().parse())
         .transpose()?
-        .unwrap_or(5);
+        .unwrap_or(10);
     if !(0..=10).contains(&amount) {
         return Err("amount must be 0..10".into());
     }

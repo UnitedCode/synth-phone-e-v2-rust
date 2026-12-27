@@ -33,7 +33,7 @@ cortex-m-log =  { version = "0.8.0", features = ["itm", "semihosting", "log-inte
 micromath = "2.1.0"
 microfft = "0.6"
 libdaisy = {git = "https://github.com/nathansbradshaw/libdaisy-rust.git", features = ["log-rtt"], commit = "f08c01fd8f950675c6c1051c2310c1cdf7309d8b"}
-synthphone-e-vocal-dsp = {git = "https://github.com/nathansbradshaw/synthphone_e_vocal_dsp.git", rev = "2b68b770159b3f20c3184b865f42a60a3e2e2f10"}
+synthphone-e-vocal-dsp = {git = "https://github.com/nathansbradshaw/synthphone_e_vocal_dsp.git", rev = "0e4e64a38c232b2239eb3af8630ceb9dee860cf5"}
 # synthphone-e-vocal-dsp = { path = "../synthphone_e_vocal_dsp/" }
 libm = "0.2.8"
 heapless = "0.8.0"

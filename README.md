@@ -46,10 +46,19 @@ with [Embed.toml](Embed.toml).
 For Harmony, start with chords on **MIDI channel 1**. See the
 [MIDI harmony guide](docs/harmony-midi.md) for lead/backing channels and controls.
 
-In Vocode, adjust **Vocode Amount** in the encoder menu: **0** is your natural
-voice, **5** is a 50/50 blend (default), and **10** is the full effect.
-Double-press the encoder to open the menu. The setting saves automatically;
-MIDI **CC49** also controls it (0–127 maps to 0–10).
+In **Vocode**, hold a keypad note or a MIDI channel 1 chord and speak. Try a
+low saw chord and change vowels while holding the keys. Effects keys **7 / 8 / 9**
+select triangle, square and saw. Vocode starts on saw until you pick a waveform.
+
+Double-press the encoder for two saved controls.
+
+- **Vocode Amount** (CC49) defaults to **10** for the synth alone. Hold a note
+  to hear it. Set **5** for an even blend or **0** for the original voice.
+  Existing saved amounts still apply.
+- **Vocode S** (CC51) adjusts synthesized consonants. Start at **5**, raise it
+  for clearer sibilants or set **0** for just the selected carrier.
+
+Both MIDI controls map 0–127 to 0–10.
 
 For Harmony, Pitch Ctrl and Synth+Tune, **Voice Range** selects the tracker’s
 lowest source pitch: **All** = 50 Hz (default), **Mid** = 100 Hz, **Hi** = 150 Hz.

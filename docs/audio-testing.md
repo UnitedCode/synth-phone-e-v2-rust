@@ -142,30 +142,43 @@ warnings remain. QEMU executes the DSP test guest, not the complete device.
 No board was flashed; real vocals, listening acceptance and physical timing
 remain unverified.
 
-### Adjustable vocoder amount on the experimental branch
+### Streaming channel vocoder on the experimental branch
 
-**Vocode Amount** ranges from 0 (original voice) to 10 (full vocoder), default 5.
-It is a linear dry/wet blend with identical analysis/synthesis windows and
-overlap-add delay on both paths. The natural component remains audible without
-held notes below 10; the fully wet setting still needs a carrier. The setting
-only affects Vocode. MIDI CC49 maps 0–127 to 0–10 and requests a display refresh.
-It is included in automatic settings saves.
+The device, host lab and Cortex-M7 guest use DSP `0e4e64a` through
+`process_vocal_effects_1024_stream`. Keep the stream state across hops.
+The 28 channels have matched analysis and synthesis band-pass filters. The
+rectified voice controls the channel gains with about 2.2 ms attack and
+9.7 ms release. The filters process only the 256 incoming samples, then the
+1024-sample output history goes through the same overlap-add windows as dry
+audio. Legacy stateless DSP calls still use spectral vocoding.
 
-The item is appended to the persisted menu order. Existing checksummed v2
-records with 21 values restore all original settings and use 5 for the new
-amount; that control extended records to 22 values. Voice Range now appends a
-23rd value while retaining both old prefixes. The QSPI record codec is shared with
-host tests, including a frozen legacy record and a corruption check.
+For a listening comparison, render the same mono speech and sung input with
+the same carrier audio at full effect through `cbae532` (main), `2b68b77`
+(previous experiment) and the new pin. Use raw lab output, match each excerpt
+to −21 LUFS with constant gain and shuffle playback order. Try a 130.81 Hz
+saw, a held 146.83 / 220 / 293.66 Hz chord and changes under a continuous
+word. Compare vowel shape, note motion and word endings. Then switch the chord
+between triangle, square and saw. Expect a softer, less articulate triangle.
+The oscillator no longer adds a ramp to sparse carriers. The upper bands use
+synthesized noise scaled by the carrier and the voice's high-frequency energy.
 
-DSP defaults to fully wet for API compatibility and existing full-effect
-tests. The device's menu and `config_for_controls` supply the user's amount.
-The ARM guest adds dry/half/full vocoder cases to verify mixing on Cortex-M7.
-The initial amount-control DSP pin was `6cfec92ec95e92119654184949e7b9433acb750e`.
-Validation: 146 host tests pass, including the new control/persistence checks;
-DSP mix tests cover the dry endpoint and aligned midpoint. All 17 Cortex-M7
-guest cases match host PCM, including dry/half/full amount, and the embedded
-firmware fits its original 128 KiB flash region. Hardware flashing and physical
-listening remain unverified.
+`vocal_issues` checks that unpitched input moving between two speech bands
+moves the balance of a fixed chord, even with unrelated MIDI metadata. The DSP
+suite checks that inverting the mic polarity leaves fully wet articulation
+unchanged. Copying mic highs into the output would fail that check.
+
+**Vocode Amount** (CC49) sets the linear dry/wet blend. The default is now
+10, so silence with no carrier is intentional. **Vocode S** (CC51) controls
+the noise excitation independently, from 0 (off) to 10 (twice the default
+gain at 5). Both respond to MIDI values 0–127 and save automatically.
+The 24th menu item extends the v2 record. Older 21–23 item records keep
+their stored values and use defaults only for missing controls.
+
+The updated release build leaves 68 bytes of the 128 KiB flash free on
+the tested toolchain. All 23 Cortex-M7 guest fixtures agreed with the host
+within 0.0001 peak error, including the dry, half and full mixes. The lost
+frame control was detected. These tests do not measure the physical Seed's
+worst-case real-time budget or include its analog microphone chain.
 
 Real-vocal examples at amounts 2, 5 and 10 are retained under
 `audio-lab-results/vocoder-amount-2026-11-13/`. Listening copies use constant
@@ -185,12 +198,11 @@ cargo run --offline --release --locked --manifest-path tools/audio-lab/Cargo.tom
 
 Settings are identical across revisions: fast correction at 99% strength in
 C major, no octave shift, and the device's final vocal trim/ceiling. The optional
-last argument sets vocoder amount 0–10 (default 5); use 10 for the original
-fully wet comparison. The key
-is a test setting, not an automatic estimate of the recording's intended key.
-To compare an older DSP, run the same example with a Cargo `patch` override
-pointing to that revision's existing checkout, then restore the normal lockfile
-before running the experimental revision. Record both exact DSP commit IDs.
+last argument sets vocoder amount 0–10 and defaults to 10 for a fully wet
+comparison. The test uses a fixed key regardless of the recording.
+For comparisons, use a separate replay kernel as in `midi_vocoder` and
+record both exact DSP commit IDs. A blanket Cargo patch can also replace
+the frozen baseline, invalidating the comparison.
 Baselines predating `vocoder_mix` need the compatible frozen replay tool at
 firmware `393ceeaa54589ce929e2675a3236527e336ae03a`; the original A/B below used it.
 Keep unmatched outputs; use the existing `harmony_capture match` command for
@@ -629,7 +641,7 @@ timing and live microphone listening remain unverified.
 
 ### December listening revision on `clankers-experiments`
 
-Firmware, the audio lab, the ARM guest and the reference tool now resolve
+Before the channel vocoder, firmware, the audio lab, the ARM guest and the reference tool resolved
 DSP `2b68b77`. The comparison for this revision used the DSP on firmware
 `main` (`cbae532`), distinct from the lab's earlier frozen `4cf708a` control.
 
@@ -643,7 +655,7 @@ records this ambiguity. The active output test checks the 350 Hz target,
 its vowel band and the unwanted 3150 Hz whistle directly. The earlier
 low-voice overlap reproduction now runs in the normal suite.
 
-For the vocoder, both keypad and MIDI call `Oscillator::next_carrier`.
+At `2b68b77`, both keypad and MIDI called `Oscillator::next_carrier`.
 Triangle and sine carriers include a 30% phase-locked ramp before mixing
 notes. Ordinary instrument oscillators still use `next_value`. The vocoder
 uses narrower spectral smoothing and blends in the original upper band

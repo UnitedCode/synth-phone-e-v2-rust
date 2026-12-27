@@ -38,7 +38,7 @@ fn backing_comparison_detects_a_working_fader_in_harmony_mode() {
 }
 
 #[test]
-fn triangle_vocoder_has_even_harmonics_and_keeps_consonants() {
+fn triangle_vocoder_keeps_the_selected_waveform_and_articulates_consonants() {
     use audio_lab::{constants::HOP_SIZE, vocal_carrier::render_midi_hop};
     use synthphone_e_vocal_dsp::audio::{Oscillator, Waveform};
     let mut oscillators =
@@ -64,8 +64,8 @@ fn triangle_vocoder_has_even_harmonics_and_keeps_consonants() {
     }
     let fourth = 2. * re.hypot(im) / samples.len() as f64;
     assert!(
-        fourth > 0.04 * audio_lab::metrics(samples).rms,
-        "missing fourth harmonic: {fourth}"
+        fourth < 0.04 * audio_lab::metrics(samples).rms,
+        "unexpected saw harmonic: {fourth}"
     );
     let burst = noise(1.);
     let speech = vocode(&burst, &carrier, vocoder_settings());
@@ -229,4 +229,47 @@ fn a_noise_gap_releases_previous_phrase_correction() {
     let fresh = audio_lab::render(&reference, &[], &config, &settings);
     let start = first.len() + noise.len();
     assert!(relative_difference(&actual.raw[start..], &fresh.raw[start..]) < 0.00001);
+}
+
+#[test]
+fn unpitched_speech_bands_steer_a_fixed_chord_independently_of_midi() {
+    use std::f64::consts::TAU;
+    // Two fixed carrier tones. Move the energy of a filtered noise source
+    // between them without introducing a periodic vocal excitation.
+    let phase = |hz: f64, i: usize| TAU * hz * i as f64 / RATE as f64;
+    let chord: Vec<_> = (0..(RATE as usize * 2))
+        .map(|i| 0.3 * (phase(600., i).sin() + phase(1500., i).sin()) as f32)
+        .collect();
+    let mut input = noise(2.);
+    for (block, hz) in input.chunks_exact_mut(RATE as usize).zip([600., 1500.]) {
+        let (mut a, mut b) = (0., 0.);
+        let coefficient = 2. * 0.992 * phase(hz, 1).cos();
+        for value in block {
+            let next = *value as f64 + coefficient * a - 0.992_f64.powi(2) * b;
+            b = a;
+            a = next;
+            *value = (0.02 * next) as f32;
+        }
+    }
+    let mut settings = vocoder_settings();
+    let wet = vocode(&input, &chord, settings).raw;
+    settings.midi_frequencies[0] = 380.;
+    assert_eq!(wet, vocode(&input, &chord, settings).raw);
+    for (second, target, other) in [(0, 600., 1500.), (1, 1500., 600.)] {
+        let offset = second * RATE as usize;
+        let steady = &wet[offset + 12000..offset + 36000];
+        let strength = |frequency| {
+            let (mut re, mut im) = (0., 0.);
+            for (i, &sample) in steady.iter().enumerate() {
+                let (sin, cos) = phase(frequency, i).sin_cos();
+                re += sample as f64 * cos;
+                im += sample as f64 * sin;
+            }
+            re.hypot(im)
+        };
+        assert!(
+            strength(target) > 4. * strength(other),
+            "lost {target} Hz band"
+        );
+    }
 }

@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
-synthphone-e-vocal-dsp = {git = "https://github.com/nathansbradshaw/synthphone_e_vocal_dsp.git", rev = "2b68b770159b3f20c3184b865f42a60a3e2e2f10"}
+synthphone-e-vocal-dsp = {git = "https://github.com/nathansbradshaw/synthphone_e_vocal_dsp.git", rev = "0e4e64a38c232b2239eb3af8630ceb9dee860cf5"}
 hound = "3.5"
 libm = "0.2.15"
 log = "=0.4.28"
