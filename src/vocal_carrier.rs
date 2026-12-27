@@ -29,7 +29,7 @@ pub fn render_midi_hop(
                 0.0
             } / active as f32;
             for sample in output.iter_mut() {
-                *sample += oscillators[i].next_value() * gain;
+                *sample += oscillators[i].next_carrier() * gain;
             }
         }
     }

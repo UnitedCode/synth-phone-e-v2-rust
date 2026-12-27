@@ -38,6 +38,43 @@ fn backing_comparison_detects_a_working_fader_in_harmony_mode() {
 }
 
 #[test]
+fn triangle_vocoder_has_even_harmonics_and_keeps_consonants() {
+    use audio_lab::{constants::HOP_SIZE, vocal_carrier::render_midi_hop};
+    use synthphone_e_vocal_dsp::audio::{Oscillator, Waveform};
+    let mut oscillators =
+        core::array::from_fn(|_| Oscillator::new(220., RATE as f32, Waveform::Triangle));
+    let mut carrier = vec![0.; RATE as usize];
+    for block in carrier.chunks_exact_mut(HOP_SIZE) {
+        assert!(render_midi_hop(
+            &mut oscillators,
+            &[220., 0., 0., 0., 0., 0., 0., 0.],
+            &[1.; 8],
+            Waveform::Triangle,
+            block.try_into().unwrap(),
+        ));
+    }
+    let input = vowel(200., 1., 1.);
+    let result = vocode(&input, &carrier, vocoder_settings());
+    let samples = &result.raw[12000..36000];
+    let (mut re, mut im) = (0., 0.);
+    for (i, &x) in samples.iter().enumerate() {
+        let phase = std::f64::consts::TAU * 880.0 * i as f64 / RATE as f64;
+        re += phase.cos() * f64::from(x);
+        im += phase.sin() * f64::from(x);
+    }
+    let fourth = 2. * re.hypot(im) / samples.len() as f64;
+    assert!(
+        fourth > 0.04 * audio_lab::metrics(samples).rms,
+        "missing fourth harmonic: {fourth}"
+    );
+    let burst = noise(1.);
+    let speech = vocode(&burst, &carrier, vocoder_settings());
+    let ratio = audio_lab::metrics(&speech.raw[12000..36000]).rms
+        / audio_lab::metrics(&burst[12000..36000]).rms;
+    assert!((0.2..1.5).contains(&ratio), "consonant balance: {ratio}");
+}
+
+#[test]
 fn vocoder_preserves_the_carriers_harmonic_grid() {
     let mut failures = Vec::new();
     for source in SOURCES {

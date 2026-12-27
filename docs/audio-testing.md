@@ -627,6 +627,47 @@ harmonies (original lead gain zero). The voice and MIDI remain the same real
 Si Veo a Tu Mamá / Hide and Seek fixture. No board has been flashed; physical
 timing and live microphone listening remain unverified.
 
+### December listening revision on `clankers-experiments`
+
+Firmware, the audio lab, the ARM guest and the reference tool now resolve
+DSP `2b68b77`. The comparison for this revision used the DSP on firmware
+`main` (`cbae532`), distinct from the lab's earlier frozen `4cf708a` control.
+
+Streaming harmony now distributes vocal energy between neighboring MIDI
+harmonics, advances their phases at the requested note and shares the upper
+consonant band across voices. It keeps the 1024-sample window and 256-sample
+hop. A wrong low period no longer multiplies the shift of an entire vowel.
+The standalone period estimator can still choose 73 Hz for a 220 Hz source
+with quiet leakage at one third of that frequency. The ignored diagnostic
+records this ambiguity. The active output test checks the 350 Hz target,
+its vowel band and the unwanted 3150 Hz whistle directly. The earlier
+low-voice overlap reproduction now runs in the normal suite.
+
+For the vocoder, both keypad and MIDI call `Oscillator::next_carrier`.
+Triangle and sine carriers include a 30% phase-locked ramp before mixing
+notes. Ordinary instrument oscillators still use `next_value`. The vocoder
+uses narrower spectral smoothing and blends in the original upper band
+from 2.3 to 3.6 kHz for articulation. At full amount those consonants
+follow carrier gain, including mute. At the saved default of 5 the separate
+dry path remains audible.
+
+Listening checks used the local real-vocal fixtures at 44.1 kHz and
+48,014 Hz. Compare a held F4 with lead muted, then repeat the saved
+chord targets with and without the lead. Include the difficult 22–30 s
+section and a separate 38–50 s vocal excerpt. For vocoding, compare 220 Hz
+triangle and saw carriers plus a three-note chord at equal playback
+loudness. Check the default mix as well as fully wet audio. Listen for
+note stability, vowel transitions and word endings. A more synthetic solo
+tone remains a tradeoff. These are host auditions, with no timing or
+listening claim for a physical Seed.
+
+The three-note triangle excerpt measured about 7 LU quieter than the
+corresponding main render before loudness matching. Check raw levels when
+mixing with instruments. Carrier gain and the existing per-note faders
+remain active. The final release image's flash load ends at `0x0801FDE8`
+(536 bytes free). The 23 QEMU cases matched their host references and
+the injected dropped frame was detected.
+
 ## Replay recordings
 
 ```sh

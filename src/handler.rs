@@ -500,7 +500,7 @@ pub fn handle_vocal_effects(
                     osc.set_waveform(wave_type);
                     osc.set_freq(carrier_hz);
                     for _ in 0..HOP_SIZE {
-                        carrier_buffer.push(osc.next_value());
+                        carrier_buffer.push(osc.next_carrier());
                     }
                 } else {
                     for _ in 0..HOP_SIZE {

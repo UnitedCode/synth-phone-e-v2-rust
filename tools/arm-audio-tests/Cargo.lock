@@ -216,7 +216,7 @@ dependencies = [
 [[package]]
 name = "synthphone-e-vocal-dsp"
 version = "0.1.1"
-source = "git+https://github.com/nathansbradshaw/synthphone_e_vocal_dsp.git?rev=c0546a747e472d6f93bead51c89392d1b58511af#c0546a747e472d6f93bead51c89392d1b58511af"
+source = "git+https://github.com/nathansbradshaw/synthphone_e_vocal_dsp.git?rev=2b68b770159b3f20c3184b865f42a60a3e2e2f10#2b68b770159b3f20c3184b865f42a60a3e2e2f10"
 dependencies = [
  "libm",
  "microfft",

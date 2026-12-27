@@ -614,6 +614,36 @@ fn noise_after_singing_is_not_locked_to_the_previous_pitch() {
 }
 
 #[test]
+fn background_period_cannot_move_the_vowel_into_a_high_whistle() {
+    // A 220 Hz voice with a strong third harmonic, plus quiet leakage at
+    // one third of the sung pitch. A 73 Hz period estimate used to send
+    // the 660 Hz vowel peak to the ninth harmonic of the requested note.
+    let input: Vec<_> = (0..SAMPLE_RATE as usize)
+        .map(|i| {
+            let phase = std::f64::consts::TAU * 220.0 * i as f64 / f64::from(SAMPLE_RATE);
+            (0.08 * phase.sin() + 0.16 * (3.0 * phase).sin() + 0.035 * (phase / 3.0).sin()) as f32
+        })
+        .collect();
+    let mut config = vocal_frame::default_config();
+    config.harmony_lead_gain = 0.0;
+    let mut settings = MusicalSettings {
+        mode: ProcessingMode::Harmony,
+        ..Default::default()
+    };
+    settings.midi_frequencies[0] = 350.0;
+    let output = render(&input, &[], &config, &settings);
+    let voice = steady(&output.raw);
+    let fundamental = component(voice, 350.0);
+    let vowel = component(voice, 700.0);
+    let whistle = component(voice, 3150.0);
+    assert!(
+        fundamental > 0.02 && vowel > 0.04,
+        "weak vowel: {fundamental}, {vowel}"
+    );
+    assert!(whistle < 0.05 * vowel, "high whistle: {whistle} vs {vowel}");
+}
+
+#[test]
 #[ignore = "Mixed-pitch dominant-vocal ambiguity remains unresolved; not single-source ground truth (docs/audio-testing.md)"]
 fn quiet_low_frequency_leakage_does_not_replace_the_dominant_vocal_register() {
     dominant_vocal_with_leakage(None);
@@ -784,7 +814,6 @@ fn bass_vocal_below_80_hz_stays_on_the_held_midi_note() {
 }
 
 #[test]
-#[ignore = "Known unresolved low-voice overlap distortion; run explicitly to reproduce (docs/audio-testing.md)"]
 fn overlapping_upper_harmonics_do_not_wobble_a_low_voices_target() {
     overlapping_upper_harmonics(false);
 }
