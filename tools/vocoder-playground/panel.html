@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocoder Lab · Synthphone</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#d9dce1;color:#1c2029;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--blue:#364cda;--mono:"SFMono-Regular",Consolas,monospace}
+main{max-width:1180px;margin:0 auto;padding:24px 26px}
+header,section,.row,.group,.foot,.title,button,.setting label,.meters{display:flex;align-items:center}
+header,.setting label,.foot,.title,.meters{justify-content:space-between}
+header,section,.row,.group,.foot{gap:10px;flex-wrap:wrap}
+header{margin-bottom:20px}.logo{background:#263ece;display:flex;gap:3px;align-items:center;justify-content:center;width:46px;height:46px;border-radius:13px;box-shadow:inset 0 2px 2px #ffffff50,0 2px 4px #24336627}
+.logo i{background:white;border-radius:4px;width:3px;transform:skew(-10deg)}
+small,h2,.tag,#clock,.meterlabel{font:600 11px var(--mono);letter-spacing:.095em;text-transform:uppercase}
+small{color:#596071}h1{font-size:26px;line-height:1.1;letter-spacing:-1.1px;margin:1px 0 0;font-weight:720}
+button,select,input{font:inherit;color:inherit}button,select{cursor:pointer;font-weight:560;font-size:14px;border:1px solid #b8bec9;min-height:37px;padding:0 13px;border-radius:8px;background:linear-gradient(#fff,#f4f5f8);box-shadow:0 1px 1px #14264515}
+button{gap:7px;justify-content:center;white-space:nowrap}button:active{transform:translateY(1px)}button:hover,select:hover{border-color:#65728c}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #718aff;outline-offset:3px}button:disabled{opacity:.55;cursor:wait}
+button[aria-pressed=true]{background:#282e40;color:#fff;border-color:#282e40}
+select{appearance:none;padding-right:30px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23222836' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}
+svg{width:17px;height:17px;flex:none}
+#preset{min-width:176px;font-weight:630}#save{background:#272d3b;color:white;border-color:#272d3b}
+.screen{background:#151a24;color:#e1e9f4;border:1px solid #111722;box-shadow:0 2px 1px #fff9,inset 0 2px 4px #080b12;border-radius:16px;padding:17px 20px 15px;display:grid;grid-template-columns:2.3fr 1fr;gap:23px}
+.screen>div{min-width:0}.meterbox{border-left:1px solid #36404c;padding-left:22px}
+.screen small,.meterlabel{color:#a0aec2}.screen select{color:#f4f6fc;background-color:transparent;filter:none;box-shadow:none;border:0;font-size:17px;font-weight:620;padding-left:0;min-height:28px;max-width:100%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2377e9c1' stroke-width='1.6'/%3E%3C/svg%3E")}
+.screen option{color:#171d2a;background:white}#clock{font-size:14px;font-weight:500;color:#f5f7fa;letter-spacing:0}
+#clock span{color:#8897ac}.wave{position:relative;cursor:pointer;margin:8px 0 9px;touch-action:none}.wave canvas{width:100%;height:80px;display:block}.wave input{width:100%;height:100%;position:absolute;inset:0;opacity:0;margin:0;cursor:crosshair}.wave:focus-within{outline:2px solid #a6f3d9}
+#bands{display:block;width:100%;height:82px;margin:9px 0 8px}.meters{height:28px}#readout{color:#7df1ce;font:600 15px var(--mono)}.meterlabel{font-size:10px;line-height:16px}
+#notes{color:#f8be72;text-transform:none;letter-spacing:0}.transport{padding:14px 0 18px;justify-content:space-between}.group{gap:7px}
+#play{color:white;background:var(--blue);border-color:#2338c4;width:105px}
+#record:before{content:"";width:10px;height:10px;background:#e05842;border-radius:50%}#record[aria-pressed=true]:before{border-radius:2px}
+#restart{padding:0 10px}#loopLength{width:80px}#volume{width:110px;--color:#33425b}
+#banks{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:stretch}
+.bank{min-width:0;background:#f7f8fa;border-radius:14px;border:1px solid #c3c8d2;padding:17px 19px 13px;box-shadow:0 2px 4px #17213708,inset 0 1px 0 white}
+.bank:nth-child(1){--color:#3854d8}.bank:nth-child(2){--color:#0a8170}.bank:nth-child(3){--color:#bc5719}
+.title{border-bottom:1px solid #d9dce4;padding-bottom:12px;margin-bottom:8px}
+h2{font-size:13px;letter-spacing:.055em;margin:0;color:var(--color)}
+.tag{color:#737b89;font-size:11px}.setting{padding:7px 0 5px}.setting label{font-size:14px;font-weight:560;cursor:help}
+output{font:550 13px var(--mono);color:var(--color);font-variant-numeric:tabular-nums}
+input[type=range]:not(#seek){display:block;appearance:none;-webkit-appearance:none;width:100%;margin:4px 0 0;height:20px;border:0;background:linear-gradient(to right,var(--color) 0 var(--fill),#d5dae2 var(--fill) 100%) no-repeat center /100% 5px;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;background:#fff;border:3px solid var(--color);width:16px;height:16px;border-radius:50%;box-shadow:0 1px 3px #121d392a}
+input[type=range]::-moz-range-thumb{background:#fff;border:3px solid var(--color);width:11px;height:11px;border-radius:50%}
+.foot{padding:15px 2px;font-size:13px;color:#4d5767}.foot button{background:none;border:none;min-height:29px;box-shadow:none;padding:0 4px;color:#273cb4;font-size:13px}
+#hint{max-width:690px;line-height:1.5}
+#volume[type=range]:not(#seek){width:108px;margin:0}
+dialog{width:min(420px,92vw);border:none;border-radius:18px;padding:25px;box-shadow:0 20px 70px #0713264d}
+dialog::backdrop{background:#17213b70}dialog h3{margin:0 0 18px;font-size:22px}dialog input{width:100%;padding:12px;border:1px solid #b5c1cb;border-radius:7px;margin:8px 0 18px}dialog .row{justify-content:flex-end}
+#keep{background:var(--blue);color:white}#delete{color:#b3312a}button[hidden]{display:none}
+@media(max-width:950px){main{padding:16px}.bank{padding:14px}#banks{gap:8px}.transport{gap:10px}.screen{grid-template-columns:1.8fr 1fr}}
+@media(max-width:780px){#banks{grid-template-columns:1fr}.screen{grid-template-columns:1fr;gap:8px}.meterbox{border-left:0;border-top:1px solid #374051;padding:5px 0 0}#bands{height:45px;margin:0}.wave canvas{height:58px}.meterbox .meterlabel{display:none}header{margin-bottom:13px}.bank{padding:16px}#presets{width:100%}#preset{min-width:0;flex:1;width:130px}.row{gap:7px}.transport{padding:12px 0}.screen{padding:12px}#clock{font-size:12px}.screen select{font-size:15px}.meterlabel{font-size:9px}button,select{padding-left:10px;padding-right:10px;font-size:13px}select{padding-right:27px}#play{width:86px}#volume[type=range]:not(#seek){width:86px}}
+</style></head>
+<body><main>
+<header><div class="row"><div class="logo" aria-hidden="true"><i style="height:10px"></i><i style="height:21px"></i><i style="height:30px"></i><i style="height:18px"></i><i style="height:10px"></i></div><div><small>Synthphone</small><h1>Vocoder Lab</h1></div></div>
+<div class="row" id="presets"><select id="preset" aria-label="Preset"></select><button id="reset">Reset</button><button id="save">Save preset</button></div></header>
+<div class="screen">
+<div><div class="titleline row" style="justify-content:space-between"><select id="take" aria-label="Vocal recording"><option>Si Veo a Tu Mamá</option><option>Head On A Plate</option></select><div id="clock"></div></div>
+<div class="wave"><canvas width="1460" height="160" id="timeline"></canvas><input type="range" id="seek" min="0" max="60" step=".01" aria-label="Seek in track"></div>
+<div class="meterlabel row" style="justify-content:space-between"><span id="source"></span><span id="notes">MIDI · TRACK 2</span></div></div>
+<div class="meterbox"><div class="meters"><small>Voice envelope</small><span id="readout"></span></div><canvas id="bands" width="720" height="164"></canvas><div class="meterlabel row" style="justify-content:space-between"><span>110 Hz</span><span>1 kHz</span><span>10 kHz</span></div></div>
+</div>
+<section class="transport">
+<div class="group"><button id="play" disabled>Loading…</button><button id="restart" title="Return to the start" aria-label="Return to start"><svg viewBox="0 0 18 18" fill="currentColor"><path d="M2 3h2v12H2zm3 6 10-6v12z"/></svg></button>
+<button id="loop" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10V8q0-4 4-4h9m-3-3 3 3-3 3m4 3v2q0 4-4 4H4m3 3-3-3 3-3"/></svg>Loop</button><select aria-label="Loop duration" id="loopLength"><option value="2">2 s</option><option value="4">4 s</option><option value="8" selected>8 s</option><option value="16">16 s</option></select></div>
+<div class="group"><button id="hold" aria-pressed="false" title="Sustain the vowel while the MIDI continues">Freeze</button><button id="dry" aria-pressed="false">Dry solo</button><button id="record" aria-pressed="false">Record</button></div>
+<div class="group"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 7v6h3l5 4V3L5 7zm11-1q4 4 0 8m3-11q6 7 0 14"/></svg><input id="volume" type="range" min="0" max="100" value="82" aria-label="Playback volume"></div>
+</section>
+<div id="banks"></div>
+<div class="foot"><span id="hint" role="status">Loading local audio…</span><div class="row"><button id="delete" hidden>Delete preset</button><button id="export">Export preset</button><button id="import">Import preset</button><input hidden id="upload" type="file" accept=".json"></div></div>
+</main>
+<dialog id="dialog"><form id="form"><h3>Save preset</h3><label>Name<input required maxlength="48" id="name" autocomplete="off" placeholder="My new sound"></label><div class="row"><button type="button" id="cancel">Cancel</button><button id="keep">Save</button></div></form></dialog>
